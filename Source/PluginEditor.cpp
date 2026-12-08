@@ -676,7 +676,7 @@ void ZenithAudioProcessorEditor::paint (juce::Graphics& g)
         glowText (g, nameAccent, text.withTrimmedLeft (wMain + 6).withWidth (wAcc + 10), juce::Justification::centredLeft, acc, 2.0f);
         g.setFont (mono (9.0f));
         g.setColour (kDim);
-        g.drawText ("LEAD ENGINE  v1.1", text.withTrimmedLeft (wMain + wAcc + 20).translated (0, 4), juce::Justification::centredLeft);
+        g.drawText ("LEAD ENGINE  v1.2", text.withTrimmedLeft (wMain + wAcc + 20).translated (0, 4), juce::Justification::centredLeft);
 
         // LED de actividad
         const float led = juce::jlimit (0.0f, 1.0f, meter * 2.0f);
