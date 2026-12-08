@@ -1,0 +1,47 @@
+name: Build Zenith FM
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            cfg: ""
+          - name: macOS
+            os: macos-latest
+            cfg: -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+          - name: Linux
+            os: ubuntu-24.04
+            cfg: ""
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Linux deps
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libxrandr-dev libxinerama-dev libxcursor-dev \
+            libgl1-mesa-dev libfontconfig1-dev libfreetype-dev libxext-dev libxcomposite-dev
+
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release ${{ matrix.cfg }}
+
+      - name: Build
+        run: cmake --build build --config Release --parallel 4
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZenithFM-${{ matrix.name }}
+          path: |
+            build/ZenithFM_artefacts/Release/VST3
+            build/ZenithFM_artefacts/Release/AU
+            build/ZenithFM_artefacts/Release/Standalone
