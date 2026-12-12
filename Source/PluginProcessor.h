@@ -11,6 +11,7 @@ public:
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
+    void reset() override;
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     using AudioProcessor::processBlock;
@@ -51,6 +52,9 @@ public:
 private:
     void setParam (const juce::String& id, float value);
     void renderSynth (juce::dsp::AudioBlock<float>& osBlock, const juce::MidiBuffer& midi, int factor);
+    void processChunk (juce::AudioBuffer<float>& buffer, const juce::MidiBuffer& midi);
+    int maxChunk = 512;
+    std::atomic<bool> pendingPanic { false };
     void handleMidi (const juce::MidiMessage& m);
 
     zenith::VoiceManager voices;

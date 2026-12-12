@@ -428,6 +428,13 @@ public:
         smoothedDelay = -1.0f;
     }
 
+    void clear()
+    {
+        std::fill (bufL.begin(), bufL.end(), 0.0f);
+        std::fill (bufR.begin(), bufR.end(), 0.0f);
+        lpL = lpR = hpL = hpR = 0.0f;
+    }
+
     void process (float* L, float* R, int n, float amount, double bpm)
     {
         if (bufL.empty()) return;

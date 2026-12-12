@@ -66,6 +66,69 @@ int main (int argc, char** argv)
     juce::ScopedJuceInitialiser_GUI init;
     const juce::File outDir (argc > 1 ? argv[1] : "/tmp/zenith");
     outDir.createDirectory();
+    if (argc > 2 && juce::String (argv[2]) == "dup")
+    {
+        // Simula duplicar la pista en Ableton: estado copiado, prepare, bloques variables
+        const double sr = 48000.0;
+        auto tail = [&] (ZenithAudioProcessor& p, int prepared, std::vector<int> sizes, double secs, const char* label)
+        {
+            float lastPeak = 0; int pos = 0, i = 0;
+            while (pos < (int) (secs * sr))
+            {
+                const int bs = sizes[(size_t) (i++ % (int) sizes.size())];
+                juce::AudioBuffer<float> buf (2, bs); juce::MidiBuffer midi;
+                p.processBlock (buf, midi);
+                if (pos > (int) ((secs - 1.0) * sr)) lastPeak = std::max (lastPeak, buf.getMagnitude (0, bs));
+                pos += bs;
+            }
+            std::printf ("%-46s prepared=%d  peak ultimo segundo = %.6f %s\n", label, prepared, lastPeak, lastPeak > 1e-4f ? "  <-- SONIDO COLGADO" : "");
+        };
+        auto play = [&] (ZenithAudioProcessor& p, int bs, bool release)
+        {
+            for (int b = 0; b < 100; ++b)
+            {
+                juce::AudioBuffer<float> buf (2, bs); juce::MidiBuffer midi;
+                if (b == 0) { midi.addEvent (juce::MidiMessage::noteOn (1, 57, (juce::uint8) 110), 0); midi.addEvent (juce::MidiMessage::noteOn (1, 64, (juce::uint8) 110), 3); }
+                if (release && b == 60) { midi.addEvent (juce::MidiMessage::noteOff (1, 57), 0); midi.addEvent (juce::MidiMessage::noteOff (1, 64), 0); }
+                p.processBlock (buf, midi);
+            }
+        };
+        for (int preset : { 0, 3, 5, 12, 18 })
+        {
+            ZenithAudioProcessor a; a.setPlayConfigDetails (0, 2, sr, 512); a.prepareToPlay (sr, 512);
+            a.loadPreset (preset);
+            play (a, 512, false);                 // A con notas sostenidas
+            juce::MemoryBlock st; a.getStateInformation (st);
+
+            ZenithAudioProcessor b; b.setStateInformation (st.getData(), (int) st.getSize());
+            b.setPlayConfigDetails (0, 2, sr, 512); b.prepareToPlay (sr, 512);
+            juce::String lbl = juce::String ("preset ") + juce::String (preset) + " B bloques 512";
+            tail (b, 512, { 512 }, 6.0, lbl.toRawUTF8());
+
+            ZenithAudioProcessor c; c.setStateInformation (st.getData(), (int) st.getSize());
+            c.setPlayConfigDetails (0, 2, sr, 128); c.prepareToPlay (sr, 128);
+            play (c, 128, true);
+            lbl = juce::String ("preset ") + juce::String (preset) + " C nota+release, bloques 1024>128";
+            tail (c, 128, { 1024, 333, 2048 }, 6.0, lbl.toRawUTF8());
+
+            // prepare repetido con nota sostenida y luego note-off
+            ZenithAudioProcessor d; d.setPlayConfigDetails (0, 2, sr, 256); d.prepareToPlay (sr, 256);
+            d.loadPreset (preset); play (d, 256, false);
+            d.prepareToPlay (sr, 256);
+            { juce::AudioBuffer<float> buf (2, 256); juce::MidiBuffer m; m.addEvent (juce::MidiMessage::noteOff (1, 57), 0); m.addEvent (juce::MidiMessage::noteOff (1, 64), 0); d.processBlock (buf, m); }
+            lbl = juce::String ("preset ") + juce::String (preset) + " D re-prepare con nota, luego off";
+            tail (d, 256, { 256 }, 6.0, lbl.toRawUTF8());
+
+            // setState sobre una instancia que está sonando (Ableton al pegar/duplicar)
+            ZenithAudioProcessor e; e.setPlayConfigDetails (0, 2, sr, 256); e.prepareToPlay (sr, 256);
+            e.loadPreset ((preset + 7) % 25); play (e, 256, false);
+            e.setStateInformation (st.getData(), (int) st.getSize());
+            { juce::AudioBuffer<float> buf (2, 256); juce::MidiBuffer m; m.addEvent (juce::MidiMessage::noteOff (1, 57), 0); m.addEvent (juce::MidiMessage::noteOff (1, 64), 0); e.processBlock (buf, m); }
+            lbl = juce::String ("preset ") + juce::String (preset) + " E setState sonando, luego off";
+            tail (e, 256, { 256 }, 6.0, lbl.toRawUTF8());
+        }
+        return 0;
+    }
     if (argc > 2 && juce::String (argv[2]) == "names")
     {
         const double sr = 48000.0; const int bs = 256;

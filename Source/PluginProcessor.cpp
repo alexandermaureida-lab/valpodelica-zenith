@@ -88,10 +88,14 @@ void ZenithAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock
     const int factor = 2; // 2x oversampling para FM limpio
     oversampler = std::make_unique<juce::dsp::Oversampling<float>> (
         2, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, false);
-    oversampler->initProcessing ((size_t) samplesPerBlock);
+    // El host puede mandar bloques más grandes que los anunciados (p. ej. Ableton al
+    // duplicar pistas): processBlock los parte en trozos de como máximo maxChunk.
+    maxChunk = juce::jmax (32, samplesPerBlock);
+    oversampler->initProcessing ((size_t) maxChunk);
     setLatencySamples (juce::roundToInt (oversampler->getLatencyInSamples()));
 
     voices.prepare ((float) (sampleRate * factor));
+    pitchBend = 0.0f; modWheel = 0.0f;
     delay.prepare ((float) sampleRate);
     reverb.setSampleRate (sampleRate);
     reverb.reset();
@@ -186,16 +190,41 @@ void ZenithAudioProcessor::renderSynth (juce::dsp::AudioBlock<float>& osBlock, c
     renderRange (pos, numOs);
 }
 
+void ZenithAudioProcessor::reset()
+{
+    voices.allNotesOff();
+    if (oversampler != nullptr) oversampler->reset();
+    delay.clear();
+    reverb.reset();
+}
+
 void ZenithAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
     const int n = buffer.getNumSamples();
-    buffer.clear();
-    if (buffer.getNumChannels() < 2 || oversampler == nullptr) return;
+    if (buffer.getNumChannels() < 2 || oversampler == nullptr) { buffer.clear(); return; }
 
-    // estilo nuevo -> soltar notas para evitar artefactos
-    const int styleIdx = getStyleIndex();
-    if (styleIdx != lastStyle) { lastStyle = styleIdx; }
+    if (pendingPanic.exchange (false)) voices.allNotesOff();
+
+    if (n <= maxChunk) { processChunk (buffer, midi); return; }
+
+    // bloque más grande que el preparado: procesar por trozos
+    for (int start = 0; start < n; start += maxChunk)
+    {
+        const int len = juce::jmin (maxChunk, n - start);
+        juce::AudioBuffer<float> sub (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), start, len);
+        juce::MidiBuffer subMidi;
+        for (const auto meta : midi)
+            if (meta.samplePosition >= start && meta.samplePosition < start + len)
+                subMidi.addEvent (meta.getMessage(), meta.samplePosition - start);
+        processChunk (sub, subMidi);
+    }
+}
+
+void ZenithAudioProcessor::processChunk (juce::AudioBuffer<float>& buffer, const juce::MidiBuffer& midi)
+{
+    const int n = buffer.getNumSamples();
+    buffer.clear();
 
     juce::dsp::AudioBlock<float> block (buffer);
     auto osBlock = oversampler->processSamplesUp (block);
@@ -233,6 +262,7 @@ void ZenithAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     // MASTER + limitador suave
     sVolume.setTargetValue (juce::Decibels::decibelsToGain (apvts.getRawParameterValue ("volume")->load()));
     float peak = 0.0f;
+    bool needsReset = false;
     for (int i = 0; i < n; ++i)
     {
         const float g = sVolume.getNextValue();
@@ -244,6 +274,7 @@ void ZenithAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             const float over = a - 0.85f;
             return std::copysign (0.85f + 0.15f * std::tanh (over / 0.15f), x);
         };
+        if (! std::isfinite (l) || ! std::isfinite (r)) { l = r = 0.0f; needsReset = true; }
         l = soft (l); r = soft (r);
         L[i] = l; R[i] = r;
         peak = std::max (peak, std::max (std::abs (l), std::abs (r)));
@@ -253,6 +284,7 @@ void ZenithAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         scopeWrite.store ((w + 1) & (kScopeSize - 1), std::memory_order_release);
     }
 
+    if (needsReset) reset();
     outLevel.store (std::max (peak, outLevel.load() * 0.9f));
     activity.store (voices.activityLevel());
     activeVoices.store (voices.activeVoices());
@@ -330,6 +362,7 @@ void ZenithAudioProcessor::setStateInformation (const void* data, int sizeInByte
             currentPreset = juce::jlimit (0, kNumPresets - 1, (int) tree.getProperty ("presetIndex", 0));
             presetName = tree.getProperty ("presetName", kPresets[currentPreset].name).toString();
             apvts.replaceState (tree);
+            pendingPanic.store (true);   // se aplica en el hilo de audio
         }
 }
 
