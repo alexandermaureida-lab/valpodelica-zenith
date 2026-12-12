@@ -67,7 +67,7 @@ struct Preset
     float drive, fold, grit, width, delay, verb;
 };
 
-inline constexpr int kNumPresets = 25;
+inline constexpr int kNumPresets = 29;
 
 inline const Preset kPresets[kNumPresets] = {
     //  name                 st  timbre ratio motion zap   cutoff glide  drive fold  grit  width delay verb
@@ -75,6 +75,8 @@ inline const Preset kPresets[kNumPresets] = {
     { "Hyperzap 220",        0,  0.85f, 7,  0.12f, 0.85f, 0.85f, 0.04f, 0.45f,0.35f,0.20f,0.20f,0.35f,0.10f },
     { "Neutron Stab",        0,  0.60f, 3,  0.08f, 0.40f, 0.65f, 0.00f, 0.55f,0.10f,0.30f,0.35f,0.25f,0.10f },
     { "Electric Arc",        0,  0.95f, 5,  0.16f, 0.72f, 0.92f, 0.03f, 0.60f,0.45f,0.15f,0.25f,0.28f,0.08f },
+    { "Plasma Rattle",       0,  0.88f, 7,  0.10f, 0.60f, 0.88f, 0.02f, 0.50f,0.30f,0.20f,0.30f,0.32f,0.10f },
+    { "Quantum Sweep",       0,  0.78f, 3,  0.35f, 0.90f, 0.80f, 0.10f, 0.40f,0.25f,0.05f,0.40f,0.40f,0.15f },
 
     { "Full-On Lead",        1,  0.55f, 3,  0.45f, 0.15f, 0.60f, 0.15f, 0.30f,0.10f,0.00f,0.45f,0.40f,0.30f },
     { "Morning Ritual",      1,  0.45f, 1,  0.60f, 0.05f, 0.50f, 0.22f, 0.20f,0.00f,0.00f,0.50f,0.38f,0.32f },
@@ -83,6 +85,8 @@ inline const Preset kPresets[kNumPresets] = {
     { "Black Mass Lead",     2,  0.65f, 6,  0.30f, 0.30f, 0.55f, 0.05f, 0.60f,0.35f,0.25f,0.35f,0.30f,0.25f },
     { "Night Crawler",       2,  0.50f, 1,  0.55f, 0.20f, 0.40f, 0.12f, 0.70f,0.20f,0.15f,0.25f,0.45f,0.35f },
     { "Metal Throat",        2,  0.90f, 8,  0.20f, 0.45f, 0.70f, 0.03f, 0.75f,0.55f,0.35f,0.30f,0.25f,0.20f },
+    { "Abyss Choir",         2,  0.70f, 2,  0.50f, 0.15f, 0.45f, 0.15f, 0.65f,0.40f,0.20f,0.45f,0.40f,0.35f },
+    { "Razor Ghost",         2,  0.80f, 10, 0.18f, 0.55f, 0.62f, 0.04f, 0.70f,0.50f,0.30f,0.25f,0.30f,0.20f },
 
     { "Gurgle Spirit",       3,  0.60f, 4,  0.20f, 0.40f, 0.45f, 0.10f, 0.45f,0.25f,0.15f,0.25f,0.45f,0.35f },
     { "Mushroom Talk",       3,  0.70f, 3,  0.35f, 0.25f, 0.35f, 0.18f, 0.50f,0.30f,0.10f,0.30f,0.50f,0.40f },

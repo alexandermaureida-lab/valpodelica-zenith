@@ -712,7 +712,7 @@ void ZenithAudioProcessorEditor::paint (juce::Graphics& g)
     // pie
     g.setFont (mono (9.0f));
     g.setColour (kDim.withAlpha (0.7f));
-    g.drawText ("VALPODELICA AUDIO SYSTEMS  //  2X OVERSAMPLED FM CORE  //  8 ENGINES  25 PRESETS",
+    g.drawText ("VALPODELICA AUDIO SYSTEMS  //  2X OVERSAMPLED FM CORE  //  8 ENGINES  29 PRESETS",
                 getLocalBounds().removeFromBottom (16), juce::Justification::centred);
 }
 

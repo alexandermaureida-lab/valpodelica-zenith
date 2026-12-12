@@ -66,6 +66,55 @@ int main (int argc, char** argv)
     juce::ScopedJuceInitialiser_GUI init;
     const juce::File outDir (argc > 1 ? argv[1] : "/tmp/zenith");
     outDir.createDirectory();
+    if (argc > 2 && juce::String (argv[2]) == "demo")
+    {
+        // demo <out> demo <bpm> <archivo> <preset> [preset...] : 4 compases por preset
+        const double sr = 48000.0; const int bs = 256;
+        const double bpm = juce::String (argv[3]).getDoubleValue();
+        std::vector<int> presets;
+        for (int a = 5; a < argc; ++a) presets.push_back (juce::String (argv[a]).getIntValue());
+        ZenithAudioProcessor proc; proc.setPlayConfigDetails (0, 2, sr, bs); proc.prepareToPlay (sr, bs);
+        const double s16 = 60.0 / bpm / 4.0, barLen = 16 * s16;
+        const int pat[16] = { 0, 12, 0, 13, 0, 7, 12, 0, 15, 0, 13, 12, 0, 19, 24, 12 };
+        const bool rat[16] = { 0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,1 };
+        struct Note { double on, off; int n; };
+        std::vector<Note> notes;
+        const int nb = (int) presets.size() * 4;
+        for (int b = 0; b < nb; ++b)
+        {
+            const int tr = (b % 4 == 2 ? 3 : b % 4 == 3 ? -2 : 0);
+            for (int k = 0; k < 16; ++k)
+            {
+                const double t = b * barLen + k * s16; const int n = 52 + pat[k] + tr;
+                if (rat[k]) { notes.push_back ({ t, t + s16 * 0.4, n }); notes.push_back ({ t + s16 * 0.5, t + s16 * 0.9, n + 12 }); }
+                else notes.push_back ({ t, t + s16 * 0.8, n });
+            }
+        }
+        const int total = (int) ((nb * barLen + 1.5) * sr);
+        juce::AudioBuffer<float> all (2, total + bs); all.clear();
+        int cur = -1;
+        for (int pos = 0; pos < total; pos += bs)
+        {
+            const int want = juce::jmin ((int) presets.size() - 1, (int) ((pos / sr) / (4 * barLen)));
+            if (want != cur) { cur = want; proc.loadPreset (presets[(size_t) cur]); std::printf ("%.1fs  %s\n", pos / sr, zenith::kPresets[presets[(size_t) cur]].name); }
+            juce::AudioBuffer<float> buf (2, bs); juce::MidiBuffer midi;
+            for (auto& n : notes)
+            {
+                const int on = (int) (n.on * sr), off = (int) (n.off * sr);
+                if (on >= pos && on < pos + bs) midi.addEvent (juce::MidiMessage::noteOn (1, n.n, (juce::uint8) 112), on - pos);
+                if (off >= pos && off < pos + bs) midi.addEvent (juce::MidiMessage::noteOff (1, n.n), off - pos);
+            }
+            proc.processBlock (buf, midi);
+            for (int c = 0; c < 2; ++c) all.copyFrom (c, pos, buf, c, 0, bs);
+        }
+        std::printf ("peak %.2f\n", all.getMagnitude (0, total));
+        juce::WavAudioFormat wav;
+        auto f = outDir.getChildFile (argv[4]); f.deleteFile();
+        if (auto os = std::unique_ptr<juce::OutputStream> (f.createOutputStream()))
+            if (auto w = std::unique_ptr<juce::AudioFormatWriter> (wav.createWriterFor (os.get(), sr, 2, 24, {}, 0)))
+            { os.release(); w->writeFromAudioSampleBuffer (all, 0, total); }
+        return 0;
+    }
     if (argc > 2 && juce::String (argv[2]) == "dup")
     {
         // Simula duplicar la pista en Ableton: estado copiado, prepare, bloques variables
