@@ -23,8 +23,10 @@ if(APPLE)
 endif()
 
 juce_add_plugin(ZenithFM
-    COMPANY_NAME "Valpodelica"
+    COMPANY_NAME "Valpodelica Music"
+    COMPANY_COPYRIGHT "(c) 2026 Valpodelica Music"
     COMPANY_WEBSITE "https://valpodelica.cl"
+    COMPANY_EMAIL ""
     BUNDLE_ID "cl.valpodelica.zenithfm"
     PLUGIN_MANUFACTURER_CODE Vlpd
     PLUGIN_CODE Zntf

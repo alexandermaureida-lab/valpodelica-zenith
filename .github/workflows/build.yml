@@ -12,13 +12,10 @@ jobs:
         include:
           - name: Windows
             os: windows-latest
-            cfg: ""
           - name: macOS
             os: macos-latest
-            cfg: -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
           - name: Linux
             os: ubuntu-24.04
-            cfg: ""
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     steps:
@@ -32,16 +29,51 @@ jobs:
             libgl1-mesa-dev libfontconfig1-dev libfreetype-dev libxext-dev libxcomposite-dev
 
       - name: Configure
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Release ${{ matrix.cfg }}
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" == "macOS" ]; then
+            cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13
+          else
+            cmake -B build -DCMAKE_BUILD_TYPE=Release
+          fi
 
       - name: Build
         run: cmake --build build --config Release --parallel 4
+
+      # ---- macOS: firma ad-hoc (Valpodelica Music) + validación del Audio Unit
+      - name: Sign (ad-hoc) and validate AU
+        if: runner.os == 'macOS'
+        run: |
+          cd build/ZenithFM_artefacts/Release
+          for b in "VST3/Valpodelica Zenith FM.vst3" "AU/Valpodelica Zenith FM.component" "Standalone/Valpodelica Zenith FM.app"; do
+            xattr -cr "$b"
+            codesign --force --deep --sign - --identifier "cl.valpodelica.zenithfm" "$b"
+            codesign --verify --deep --strict --verbose=2 "$b"
+          done
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R "AU/Valpodelica Zenith FM.component" ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar || true
+          sleep 3
+          auval -a | grep -i "Valpodelica"
+          auval -v aumu Zntf Vlpd
+
+      - name: Package
+        shell: bash
+        run: |
+          mkdir -p dist
+          R=build/ZenithFM_artefacts/Release
+          if [ "$RUNNER_OS" == "macOS" ]; then
+            ditto -c -k --keepParent "$R/VST3/Valpodelica Zenith FM.vst3"      "dist/Valpodelica Zenith FM VST3 (mac).zip"
+            ditto -c -k --keepParent "$R/AU/Valpodelica Zenith FM.component"   "dist/Valpodelica Zenith FM AU (mac).zip"
+            ditto -c -k --keepParent "$R/Standalone/Valpodelica Zenith FM.app" "dist/Valpodelica Zenith FM Standalone (mac).zip"
+          elif [ "$RUNNER_OS" == "Linux" ]; then
+            tar -czf "dist/Valpodelica Zenith FM (linux).tar.gz" -C "$R" VST3 Standalone
+          else
+            cp -R "$R/VST3" "$R/Standalone" dist/
+          fi
 
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
           name: ZenithFM-${{ matrix.name }}
-          path: |
-            build/ZenithFM_artefacts/Release/VST3
-            build/ZenithFM_artefacts/Release/AU
-            build/ZenithFM_artefacts/Release/Standalone
+          path: dist
